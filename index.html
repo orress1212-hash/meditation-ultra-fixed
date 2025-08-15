@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Meditate Ultra</title>
+<link rel="manifest" href="manifest.json"/>
+<meta name="theme-color" content="#0B1622"/>
+<style>
+  :root{
+    --bg0:#0b1622; --bg1:#0f2032; --bg2:#12324a; --accent:#6ff0cf; --accent2:#72a8ff;
+    --glass: rgba(255,255,255,0.12); --glass-2: rgba(255,255,255,0.18);
+    --border: rgba(255,255,255,0.22); --text:#eef6ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--text);
+    background: radial-gradient(1400px 800px at 70% -10%, #16324d 0%, transparent 60%),
+                radial-gradient(1000px 700px at -10% 120%, #0e6b62 0%, transparent 55%),
+                linear-gradient(180deg, var(--bg1), var(--bg0));
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, Roboto, Segoe UI, Arial, Helvetica, sans-serif;
+    overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  header{
+    padding:18px 18px 8px; text-align:center; font-weight:700; letter-spacing:.6px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .container{flex:1; display:grid; grid-template-rows:auto 1fr auto; gap:10px; padding:0 14px 90px;}
+  /* Stage */
+  #stage{
+    margin:6px auto 0; width:min(92vw,560px); height:min(92vw,560px);
+    position:relative; border-radius:28px; overflow:hidden;
+    border:1px solid var(--border);
+    background: radial-gradient(120% 120% at 80% 0%, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+    box-shadow: 0 30px 80px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  canvas{width:100%; height:100%; display:block;}
+  .breath-chip{
+    position:absolute; left:50%; bottom:14px; transform:translateX(-50%);
+    display:inline-flex; align-items:center; gap:10px; padding:12px 16px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.08));
+    border:1px solid var(--border); border-radius:999px;
+    backdrop-filter: blur(16px) saturate(120%); -webkit-backdrop-filter: blur(16px) saturate(120%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 24px rgba(0,0,0,0.35);
+    color:var(--text); font-weight:600;
+  }
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center;}
+  .glass{
+    background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.10));
+    border:1px solid var(--border);
+    border-radius:16px;
+    backdrop-filter: blur(16px) saturate(120%); -webkit-backdrop-filter: blur(16px) saturate(120%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(255,255,255,0.10), 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .control-card{padding:14px 16px;}
+  label{font-size:12px; opacity:.9}
+  select, input[type="number"], input[type="range"]{
+    width:100%; margin-top:8px; padding:12px 12px; border-radius:14px; border:1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.08));
+    color:var(--text); outline:none;
+  }
+  .btn{
+    position:relative; border:none; color:#062; font-weight:800; letter-spacing:.3px; cursor:pointer;
+    padding:14px 18px; border-radius:16px; overflow:hidden; isolation:isolate;
+    background: radial-gradient(120% 120% at -20% -40%, #eaffff 0%, #b5ffe8 30%, #7cefd6 60%, #59d7cb 100%);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  }
+  .btn span.shine{
+    position:absolute; inset:-40px; background: conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.35), rgba(255,255,255,0) 25%, rgba(255,255,255,.35) 50%, rgba(255,255,255,0) 75%, rgba(255,255,255,.35) 100%);
+    mix-blend-mode:soft-light; animation:spin 8s linear infinite;
+    pointer-events:none;
+  }
+  .btn.secondary{
+    background: radial-gradient(160% 160% at 120% -40%, #e6f0ff 0%, #c9dcff 35%, #9ec1ff 70%, #7aa5ff 100%);
+  }
+  .ghost{
+    color:var(--text); background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.08));
+  }
+  @keyframes spin{to{transform:rotate(1turn)}}
+
+  /* bottom nav */
+  .navwrap{position:fixed; left:0; right:0; bottom:0; padding:12px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter:blur(14px);}
+  .nav{display:grid; grid-template-columns:repeat(5,1fr); gap:10px;}
+  .tab{padding:10px 10px; text-align:center; border-radius:14px; border:1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.08)); color:var(--text);}
+  .tab.active{outline:2px solid var(--accent); box-shadow:0 8px 20px rgba(0,0,0,0.35);}
+
+  .section{display:none}
+  .section.active{display:block}
+</style>
+</head>
+<body>
+<header>Meditate Ultra</header>
+<div class="container">
+
+  <!-- Stage -->
+  <div id="stage" class="glass">
+    <canvas id="canvas" width="1200" height="1200"></canvas>
+    <div id="chip" class="breath-chip">Ready</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="row">
+    <button class="btn" id="start"><span class="shine"></span>Start</button>
+    <button class="btn secondary" id="pause"><span class="shine"></span>Pause</button>
+    <button class="btn ghost glass" id="reset">Reset</button>
+  </div>
+
+  <section id="home" class="section active">
+    <div class="row" style="gap:14px; justify-content:space-around; flex-wrap:wrap;">
+      <div class="control-card glass" style="min-width:260px; max-width:420px;">
+        <label>Breathing Pattern</label>
+        <select id="pattern">
+          <option value="4-4">Basic (4 / 4)</option>
+          <option value="4-7-8">4 / 7 / 8</option>
+          <option value="5-5">Coherent (5 / 5)</option>
+          <option value="4-4-4-4">Box (4 / 4 / 4 / 4)</option>
+          <option value="6-2-6">Calm (6 / 2 / 6)</option>
+          <option value="custom">Custom…</option>
+        </select>
+        <div id="customWrap" style="display:none; margin-top:10px;">
+          <input id="customTimes" type="text" placeholder="e.g. 4,7,8"/>
+        </div>
+      </div>
+
+      <div class="control-card glass" style="min-width:260px; max-width:420px;">
+        <label>Session Length (minutes)</label>
+        <input type="number" id="minutes" min="1" max="120" value="10"/>
+        <div style="opacity:.8; font-size:12px; margin-top:6px;">Leave empty to run continuously.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="visuals" class="section">
+    <div class="control-card glass">
+      <label>Visualizer</label>
+      <select id="visualStyle">
+        <option value="liquid-orb">Liquid Orb (Pro)</option>
+        <option value="lotus">Lotus Bloom</option>
+        <option value="sine">Sine Waves</option>
+        <option value="particles">Particles Orbit</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <div class="control-card glass"><label>Hue</label><input id="hue" type="range" min="0" max="360" value="170"/></div>
+      <div class="control-card glass"><label>Brightness</label><input id="bright" type="range" min="25" max="100" value="75"/></div>
+      <div class="control-card glass"><label>Glow</label><input id="glow" type="range" min="0" max="1" step="0.01" value="0.7"/></div>
+    </div>
+  </section>
+
+  <section id="sounds" class="section">
+    <div class="row">
+      <div class="control-card glass">
+        <label>Sound Mode</label>
+        <select id="soundMode">
+          <option value="off">Off</option>
+          <option value="binaural">Binaural Beats</option>
+          <option value="iso">Isochronic Pulses</option>
+          <option value="pink">Pink Noise</option>
+          <option value="chime">Soft Chime</option>
+        </select>
+      </div>
+      <div class="control-card glass">
+        <label>Brainwave Target</label>
+        <select id="wave">
+          <option value="delta">Delta (2–4 Hz)</option>
+          <option value="theta" selected>Theta (4–7 Hz)</option>
+          <option value="alpha">Alpha (8–12 Hz)</option>
+          <option value="beta">Beta (14–20 Hz)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <div class="control-card glass"><label>Volume</label><input id="volume" type="range" min="0" max="1" step="0.01" value="0.5"/></div>
+      <div class="control-card glass"><label>Base Tone (Hz)</label><input id="baseHz" type="number" min="40" max="400" value="160"/></div>
+      <div class="control-card glass"><label>Offset (Hz, binaural)</label><input id="offsetHz" type="number" min="1" max="30" value="6"/></div>
+    </div>
+  </section>
+
+  <section id="settings" class="section">
+    <div class="row">
+      <button class="btn ghost glass" id="install">Install App</button>
+      <a class="btn ghost glass" href="meditation-single.html" target="_blank" rel="noopener">Single-File Version</a>
+    </div>
+  </section>
+</div>
+
+<div class="navwrap">
+  <div class="nav">
+    <div class="tab active" data-go="home">Home</div>
+    <div class="tab" data-go="visuals">Visuals</div>
+    <div class="tab" data-go="sounds">Sounds</div>
+    <div class="tab" data-go="settings">Settings</div>
+    <div class="tab" id="aboutTab">About</div>
+  </div>
+</div>
+
+<script>
+// ---------- SPA NAV ----------
+const tabs = document.querySelectorAll('.tab');
+const sections = document.querySelectorAll('.section');
+tabs.forEach(t=>t.addEventListener('click',()=>{
+  tabs.forEach(x=>x.classList.remove('active')); t.classList.add('active');
+  sections.forEach(s=>s.classList.remove('active'));
+  const id = t.dataset.go || 'home';
+  document.getElementById(id)?.classList.add('active');
+}));
+
+// ---------- STATE ----------
+let pattern='4-4', times=[4,4], total=8, phaseNamesArr=['Inhale','Exhale'];
+let isRunning=false, raf=0, start=0;
+let hue=170, bright=75, glow=0.7, visual='liquid-orb';
+
+// Controls
+const patternSel = document.getElementById('pattern');
+const customWrap = document.getElementById('customWrap');
+const customTimes = document.getElementById('customTimes');
+const chip = document.getElementById('chip');
+
+patternSel.addEventListener('change',()=>{
+  pattern = patternSel.value;
+  if(pattern==='custom') customWrap.style.display='block'; else customWrap.style.display='none';
+  recompute();
+});
+
+function parseTimes(v){
+  if(v==='custom'){
+    const t = (customTimes.value||'').split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x)&&x>0);
+    return t.length? t : [4,4];
+  }
+  return v.split('-').map(Number);
+}
+function recompute(){
+  times = parseTimes(pattern);
+  total = times.reduce((a,b)=>a+b,0);
+  names = times.length===2?['Inhale','Exhale'] : (times.length===3?['Inhale','Hold','Exhale']:['Inhale','Hold','Exhale','Hold']);
+}
+recompute();
+
+// ---------- CANVAS LIQUID ORB ----------
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+
+function easeInOutSine(x){ return -(Math.cos(Math.PI*x)-1)/2; }
+
+function drawLiquidOrb(t, env){
+  const w=canvas.width, h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+
+  const cx=w/2, cy=h/2;
+  const base=200, expand=180;
+  const R = base + expand*env;
+
+  const grad = ctx.createRadialGradient(cx, cy, R*0.2, cx, cy, R*1.1);
+  grad.addColorStop(0, `hsla(${hue},100%,${bright}%,0.95)`);
+  grad.addColorStop(1, `hsla(${(hue+220)%360},100%,${Math.max(20,bright-40)}%,0.05)`);
+
+  // multiple metaballs
+  const balls = 6;
+  for(let i=0;i<balls;i++){
+    const a = t*0.0002 + i*(Math.PI*2/balls);
+    const r = R*0.55 + Math.sin(t*0.001+i)*18;
+    const x = cx + Math.cos(a)*60;
+    const y = cy + Math.sin(a*1.2)*42;
+    ctx.beginPath();
+    ctx.fillStyle = grad;
+    ctx.shadowColor = `hsla(${hue}, 100%, ${bright}%, ${glow})`;
+    ctx.shadowBlur = 80 + 120*env;
+    ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // glossy rim
+  ctx.globalCompositeOperation='source-over';
+  ctx.strokeStyle = `hsla(${hue},100%,${Math.min(96,bright+18)}%,0.7)`;
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(cx,cy,R*0.98,0,Math.PI*2); ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawLotus(t, env){
+  const w=canvas.width, h=canvas.height, cx=w/2, cy=h/2;
+  ctx.clearRect(0,0,w,h);
+  const petals=10; const R=260+160*env;
+  ctx.fillStyle=`hsla(${hue},90%,${bright}%,0.22)`;
+  for(let i=0;i<petals;i++){
+    const a=i*(Math.PI*2/petals)+t*0.0004;
+    ctx.beginPath();
+    ctx.ellipse(cx+Math.cos(a)*60, cy+Math.sin(a)*60, R*0.5, R*0.18, a, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawSine(t, env){
+  const w=canvas.width, h=canvas.height, cx=w/2, cy=h/2;
+  ctx.clearRect(0,0,w,h);
+  ctx.lineWidth=14; ctx.strokeStyle=`hsla(${hue},90%,${bright}%,0.9)`;
+  const amp=140+90*env; const k=0.0105;
+  ctx.beginPath();
+  for(let x=0;x<w;x++){
+    const y= cy + Math.sin(x*k + t*0.002)*amp;
+    if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+}
+
+function drawParticles(t, env){
+  const w=canvas.width, h=canvas.height, cx=w/2, cy=h/2;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle=`hsla(${hue},90%,${bright}%,0.9)`;
+  const n=160;
+  for(let i=0;i<n;i++){
+    const a = (i/n)*Math.PI*2 + t*0.0004;
+    const r = 140 + 220*env + (i%7)*7;
+    const x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r;
+    ctx.beginPath(); ctx.arc(x,y, 2+(i%5), 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function draw(t, env){
+  if(visual==='liquid-orb') drawLiquidOrb(t, env);
+  else if(visual==='lotus') drawLotus(t, env);
+  else if(visual==='sine') drawSine(t, env);
+  else drawParticles(t, env);
+}
+
+// ---------- AUDIO ----------
+let ac, master, gEnvelope, leftOsc, rightOsc, noiseNode, chimeOsc;
+function ensureAudio(){
+  if(ac) return;
+  const AC = window.AudioContext||window.webkitAudioContext; ac=new AC();
+  master = ac.createGain(); master.gain.value=parseFloat(document.getElementById('volume').value||'0.5'); master.connect(ac.destination);
+}
+function stopAudio(){
+  [leftOsc,rightOsc,noiseNode,chimeOsc,gEnvelope].forEach(n=>{try{n&&n.stop&&n.stop();}catch(e){} });
+  leftOsc=rightOsc=noiseNode=chimeOsc=null;
+}
+
+function targetHz(){
+  const v=document.getElementById('wave').value;
+  return v==='delta'?3: v==='theta'?6: v==='alpha'?10:16;
+}
+
+function startEnvelope(){
+  const mode=document.getElementById('soundMode').value;
+  if(mode==='off') { stopAudio(); return; }
+  ensureAudio(); stopAudio();
+
+  const base=parseFloat(document.getElementById('baseHz').value||'160');
+  const off=parseFloat(document.getElementById('offsetHz').value||'6');
+
+  if(mode==='binaural'){
+    leftOsc=ac.createOscillator(); rightOsc=ac.createOscillator();
+    leftOsc.type='sine'; rightOsc.type='sine';
+    leftOsc.frequency.value=base-off/2; rightOsc.frequency.value=base+off/2;
+    const lGain=ac.createGain(); const rGain=ac.createGain(); lGain.gain.value=0.9; rGain.gain.value=0.9;
+    const pL=ac.createStereoPanner?ac.createStereoPanner():null; const pR=ac.createStereoPanner?ac.createStereoPanner():null;
+    if(pL&&pR){ pL.pan.value=-0.8; pR.pan.value=0.8; leftOsc.connect(pL).connect(lGain).connect(master); rightOsc.connect(pR).connect(rGain).connect(master); }
+    else { leftOsc.connect(lGain).connect(master); rightOsc.connect(rGain).connect(master); }
+    leftOsc.start(); rightOsc.start();
+    gEnvelope = ac.createGain(); gEnvelope.gain.value=0; lGain.connect(gEnvelope); rGain.connect(gEnvelope); gEnvelope.connect(master);
+  } else if(mode==='iso'){
+    leftOsc=ac.createOscillator(); leftOsc.type='sine'; leftOsc.frequency.value=base;
+    gEnvelope = ac.createGain(); gEnvelope.gain.value=0; leftOsc.connect(gEnvelope).connect(master); leftOsc.start();
+  } else if(mode==='pink'){
+    const bufferSize = 2 * ac.sampleRate;
+    const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++){ data[i] = Math.random()*2-1; }
+    noiseNode = ac.createBufferSource(); noiseNode.buffer=noiseBuffer; noiseNode.loop=true;
+    const biq=ac.createBiquadFilter(); biq.type='lowpass'; biq.frequency.value=1800;
+    const g=ac.createGain(); g.gain.value=0.4;
+    noiseNode.connect(biq).connect(g).connect(master); noiseNode.start();
+  } else if(mode==='chime'){
+    chimeOsc = ac.createOscillator(); chimeOsc.type='sine'; chimeOsc.frequency.value=base*2;
+    const cg=ac.createGain(); cg.gain.value=0; chimeOsc.connect(cg).connect(master); chimeOsc.start();
+    const now=ac.currentTime; cg.gain.linearRampToValueAtTime(0.9, now+0.1); cg.gain.exponentialRampToValueAtTime(0.0001, now+1.2);
+  }
+
+  if(gEnvelope){
+    const now=ac.currentTime; gEnvelope.gain.cancelScheduledValues(now);
+    let t=now;
+    for(let i=0;i<times.length;i++){
+      const sec = times[i];
+      if(i===0){ gEnvelope.gain.setValueAtTime(0, t); gEnvelope.gain.linearRampToValueAtTime(0.9, t+sec); }
+      else if(i===times.length-1){ gEnvelope.gain.linearRampToValueAtTime(0.1, t+sec); }
+      else { gEnvelope.gain.setValueAtTime(gEnvelope.gain.value, t+sec); }
+      t+=sec;
+    }
+    if(window._envInt) clearInterval(window._envInt);
+    window._envInt = setInterval(startEnvelope, total*1000);
+  }
+}
+
+// ---------- LOOP ----------
+function loop(ts){
+  const elapsed = (ts-start)/1000;
+  const mod = elapsed % total;
+  let acc=0, idx=0;
+  for(let i=0;i<times.length;i++){ if(mod>=acc && mod<acc+times[i]){ idx=i; break; } acc+=times[i]; }
+  const prog = (mod - (acc - times[idx])) / times[idx] || 0;
+  const inhaleIndex=0, exhaleIndex=(times.length===2?1:times.length-1);
+  let env=0;
+  if(idx===inhaleIndex) env = easeInOutSine(prog);
+  else if(idx===exhaleIndex) env = 1 - easeInOutSine(prog);
+  else env=1;
+
+  chip.textContent = phaseLabels()[idx];
+  draw(ts, env);
+
+  raf = requestAnimationFrame(loop);
+}
+
+function phaseLabels(){
+  return times.length===2?['Inhale','Exhale']: (times.length===3?['Inhale','Hold','Exhale']:['Inhale','Hold','Exhale','Hold']);
+}
+
+// ---------- EVENTS ----------
+document.getElementById('start').addEventListener('click',()=>{
+  if(isRunning) return;
+  isRunning=true; start=performance.now(); raf=requestAnimationFrame(loop);
+  ensureAudio(); startEnvelope();
+});
+document.getElementById('pause').addEventListener('click',()=>{
+  if(!isRunning) return;
+  isRunning=false; cancelAnimationFrame(raf); stopAudio(); chip.textContent='Paused';
+});
+document.getElementById('reset').addEventListener('click',()=>{
+  cancelAnimationFrame(raf); stopAudio(); isRunning=false; ctx.clearRect(0,0,canvas.width,canvas.height); chip.textContent='Ready';
+});
+
+document.getElementById('visualStyle').addEventListener('change',e=> visual=e.target.value);
+document.getElementById('hue').addEventListener('input',e=> hue=+e.target.value);
+document.getElementById('bright').addEventListener('input',e=> bright=+e.target.value);
+document.getElementById('glow').addEventListener('input',e=> glow=+e.target.value);
+
+document.getElementById('soundMode').addEventListener('change',()=>{ if(isRunning) startEnvelope(); });
+['wave','baseHz','offsetHz'].forEach(id=> document.getElementById(id).addEventListener('input',()=>{ if(isRunning) startEnvelope(); }));
+document.getElementById('volume').addEventListener('input', e=>{ if(master) master.gain.value=parseFloat(e.target.value); });
+
+// Install prompt
+let deferred=null;
+window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferred=e; });
+document.getElementById('install').addEventListener('click', async ()=>{
+  if(deferred){ deferred.prompt(); await deferred.userChoice; deferred=null; }
+  else alert('Use Add to Home Screen from your browser menu.');
+});
+
+</script>
+</body>
+</html>
